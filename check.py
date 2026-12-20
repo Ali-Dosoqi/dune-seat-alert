@@ -2,8 +2,8 @@
 import json
 import os
 import re
+import subprocess
 import sys
-import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -43,15 +43,12 @@ def find_times(html, date):
 
 
 def fetch(url):
-    for attempt in range(3):
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "seat-alert/1.0"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return response.read().decode("utf-8", "replace")
-        except Exception:
-            if attempt == 2:
-                raise
-            time.sleep(10)
+    result = subprocess.run(
+        ["curl", "-sS", "-L", "--fail", "--max-time", "15", "--retry", "1", url],
+        capture_output=True)
+    if result.returncode:
+        raise RuntimeError("Could not read VOX: " + result.stderr.decode("utf-8", "replace").strip())
+    return result.stdout.decode("utf-8", "replace")
 
 
 def notify(title, message, priority):
