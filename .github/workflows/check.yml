@@ -1,0 +1,28 @@
+name: Check Dune seats
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test alert if it is not open yet
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: write # lets the check switch itself off when finished
+concurrency: seat-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: python3 check.py ${{ inputs.test && '--test' || '' }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - if: steps.check.outputs.done == 'true'
+        run: gh workflow disable check.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
