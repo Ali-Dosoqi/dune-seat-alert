@@ -25,8 +25,16 @@ def find_times(html, date):
     """Return matching IMAX times, or [] when the date is not open."""
     if "voxcinemas" not in html or "/showtimes" not in html:
         raise RuntimeError("This is not the VOX showtimes page (blocked or changed?)")
+    nav = re.search(r'<nav[^>]*class="date-filter.*?</nav>', html, re.S)
+    if not nav:
+        raise RuntimeError("The date tabs are missing (page changed?)")
+    # An open date is the highlighted tab (a span, not a link). Its label is
+    # "Today", "Tomorrow" or like "Sun 27 Dec". A closed date has no such tab.
+    tab = re.search(r"<span>\s*(.*?)\s*</span>", nav.group(), re.S)
+    if not tab or not re.search(rf'name="d"\s+value="{date}"', html):
+        return []
     day = datetime.strptime(date, "%Y%m%d")
-    if not re.search(rf"{day:%a}\w*\s+{day.day}\s+{day:%b}", html):
+    if tab.group(1) not in ("Today", "Tomorrow", f"{day:%a} {day.day} {day:%b}"):
         return []
     for article in re.findall(r"<article.*?</article>", html, re.S):
         if f'data-slug="{FILM}"' not in article:
